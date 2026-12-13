@@ -1,0 +1,7 @@
+.gradle/
+**/build/
+local.properties
+app/src/main/python/proxy/
+app/src/main/assets/LICENSE.upstream
+LICENSE.upstream
+UPSTREAM_COMMIT
