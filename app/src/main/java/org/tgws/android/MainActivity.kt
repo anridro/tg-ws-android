@@ -45,10 +45,14 @@ class MainActivity : Activity() {
   val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20),dp(24),dp(20),dp(24)); setBackgroundColor(bg) }
   fun label(value: String, size: Float, color: Int = white, bold: Boolean = false) = TextView(this).apply { text = value; textSize = size; setTextColor(color); if (bold) setTypeface(null,Typeface.BOLD) }
   fun add(view: android.view.View, top: Int = 0) { layout.addView(view, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(top) }) }
-  add(label("TG WS Ram",30f,white,true))
+  val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+  header.addView(ImageView(this).apply { setImageResource(R.drawable.ic_ram); contentDescription = "TG WS Ram" },LinearLayout.LayoutParams(dp(64),dp(64)))
+  header.addView(label("TG WS Ram",30f,white,true),LinearLayout.LayoutParams(-2,-2).apply { leftMargin = dp(12) })
+  add(header)
   add(label("Локальный MTProto-прокси",14f,muted),4)
   val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = shape(panel); setPadding(dp(20),dp(24),dp(20),dp(24)) }
   card.addView(label("СОСТОЯНИЕ ПРОКСИ",12f,muted,true))
+  card.addView(ImageView(this).apply { setImageResource(R.drawable.ic_ram); contentDescription = null },LinearLayout.LayoutParams(dp(112),dp(112)).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL; topMargin = dp(12) })
   status = label("Проверка локального порта…",20f,muted,true)
   card.addView(status, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(18); bottomMargin = dp(18) })
   card.addView(label("MTProto  ·  127.0.0.1:1443",15f,muted))
@@ -64,6 +68,7 @@ class MainActivity : Activity() {
   open.isEnabled = false
   add(label("Для получения сообщений при выключенном экране разрешите фоновую работу прокси и Telegram в настройках батареи Android.",14f,muted),24)
   button("Настройки батареи",Color.parseColor("#263744")) { runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:$packageName"))) } }
+  add(label("Версия 0.2.0",12f,muted),20)
   val scroll = ScrollView(this).apply { setBackgroundColor(bg); isFillViewport = true; addView(layout) }
   setContentView(scroll)
  }
