@@ -68,9 +68,11 @@ class MainActivity : Activity() {
   open.isEnabled = false
   add(label("Для получения сообщений при выключенном экране разрешите фоновую работу прокси и Telegram в настройках батареи Android.",14f,muted),24)
   button("Настройки батареи",Color.parseColor("#263744")) { runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:$packageName"))) } }
+  button("Проверить обновления",Color.parseColor("#263744")) { UpdateChecker.showSettings(this) }
   add(label("Версия 0.2.0",12f,muted),20)
   val scroll = ScrollView(this).apply { setBackgroundColor(bg); isFillViewport = true; addView(layout) }
   setContentView(scroll)
+  UpdateChecker.check(this, false)
  }
  override fun onStart() { super.onStart(); handler.post(poll) }
  override fun onStop() { handler.removeCallbacks(poll); super.onStop() }
