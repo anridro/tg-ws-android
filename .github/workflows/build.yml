@@ -19,8 +19,20 @@ jobs:
           gradle-version: '8.9'
       - run: bash fetch-upstream.sh
       - run: gradle :app:assembleDebug --stacktrace
+      - name: Name APK with version and build number
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts)
+          test -n "$version"
+          name="TG-WS-Ram-v${version}-build${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then name="$name-attempt${GITHUB_RUN_ATTEMPT}"; fi
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: tg-ws-android-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: ${{ steps.package.outputs.name }}
+          path: dist/*.apk
           if-no-files-found: error
