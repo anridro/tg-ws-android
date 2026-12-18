@@ -1,19 +1,43 @@
-# TG WS Proxy Android
-Экспериментальная оболочка локального MTProto-прокси на основе [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) (MIT). Не официальный продукт Telegram или Flowseal.
-## Сборка
-JDK 17, Android SDK 35, Gradle 8.9, Python 3.11. Выполните bash fetch-upstream.sh, затем gradle :app:assembleDebug. GitHub Actions собирает debug APK автоматически. Ядро закреплено на коммите 22e3bb111c68856f873bd1514be59afadc07e605.
-## Проверка
-Установите APK, запустите прокси, откройте Telegram и подтвердите добавление прокси. Доступность локального порта не означает доступность Telegram. Проверьте сообщения, медиа, Wi-Fi/LTE, экран выключен и повторный запуск. При ошибке смотрите adb logcat -s TgWsProxy python.stderr python.stdout. Не публикуйте секреты.
-## Ограничения
-Сборка и основная функциональность проверены пользователем на Android (Wi-Fi и мобильная сеть). Android 8+, arm64-v8a и x86_64. Остановка завершает отдельный процесс прокси. Резервные маршруты могут использовать сторонние домены upstream. Автозапуск и расширенная диагностика не реализованы.
+**English** · [Русский](README.ru.md)
 
+# TG WS Ram for Android
 
-## Обновления и подпись APK
+Run a local MTProto proxy for Telegram on your phone. TG WS Ram wraps [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) (MIT). It is independent of Telegram and Flowseal.
 
-В приложении предусмотрена ручная и необязательная автоматическая проверка GitHub Releases (не чаще раза в сутки). При наличии новой версии показываются номер, заметки и переход на официальный релиз. Файлы автоматически **не загружаются и не устанавливаются**.
+**Android 8.0+** · **arm64-v8a and x86_64** · [Releases](https://github.com/anridro/tg-ws-android/releases)
 
-**Безопасность установки.** Android может предупреждать при установке APK вне Google Play. Предупреждение нельзя считать ложным автоматически, даже если исходный код открыт. Не отключайте Play Защиту и не обходите блокировку без проверки файла. Сверяйте происхождение APK, контрольную сумму SHA-256 и сертификат подписи.
+## Release status
 
-**Проблема обновлений debug.** GitHub Actions использовал автоматически созданные debug-ключи разных runner'ов. Поэтому существующие debug APK могут иметь несовместимые сертификаты. Для обновлений без удаления приложения нужно перейти на один постоянный release-ключ (GitHub Secrets; никогда не публиковать приватный ключ). Android не разрешает заменить приложение с другим сертификатом. Одна миграция на release-канал может потребовать переустановки.
+Version **0.2.0** has been tested on Wi-Fi and mobile data. The stable APK is pending release signing. GitHub Actions debug artifacts are for testing only.
 
-Пока GitHub Releases не содержит готового релизного APK, встроенная проверка сообщит об ошибке/отсутствии доступного релиза. Не публикуйте debug-сборки как стабильные.
+## Connect Telegram
+
+1. Start the proxy in TG WS Ram and allow notifications if prompted.
+2. Open Telegram from the app and confirm the local proxy.
+3. Send a message and a media file. A listening local port alone does not establish that Telegram is reachable.
+4. Test switching networks, background delivery with the screen off and stopping and restarting the proxy.
+
+Stopping the proxy ends its separate process. Upstream fallback routes can use third-party domains. Automatic startup and advanced diagnostics are not implemented.
+
+## Updates and installation safety
+
+Check GitHub Releases manually or opt into automatic checks at most once a day. When an update is available, review its version and release notes and follow the link. The app does not download or install APKs automatically.
+
+Android may warn about APKs installed outside Google Play. Open source alone does not establish that a file is safe. Keep Play Protect enabled. Check the source, SHA-256 checksum and signing certificate before installing.
+
+Earlier CI builds used temporary debug keys. Android can reject an in-place update when certificates differ. Moving to a consistently signed release may require a one-time reinstall. Uninstalling clears local app data.
+
+## Build a debug APK
+
+Use JDK 17, Android SDK 35, Gradle 8.9 and Python 3.11.
+
+```bash
+bash fetch-upstream.sh
+gradle :app:assembleDebug
+```
+
+The upstream core is pinned to `22e3bb111c68856f873bd1514be59afadc07e605`. GitHub Actions also builds debug APKs.
+
+## Troubleshooting
+
+Inspect local logs with `adb logcat -s TgWsProxy python.stderr python.stdout`. Remove proxy secrets, private URLs and identifying details before sharing an error report.
