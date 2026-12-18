@@ -1,0 +1,133 @@
+name: TG WS Ram signed release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tg-ws-ram-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build unsigned release
+        run: |
+          set -euo pipefail
+          bash fetch-upstream.sh
+          gradle --no-daemon :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-${{ github.run_attempt }}
+          path: unsigned.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: tg-ws-ram-release
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-${{ github.run_attempt }}
+      - name: Verify package and signing identity
+        env:
+          STORE: ${{ secrets.TG_RAM_KEYSTORE_B64 }}
+          PASS: ${{ secrets.TG_RAM_PASSWORD }}
+          ALIAS: ${{ secrets.TG_RAM_ALIAS }}
+          EXPECTED: ${{ vars.TG_RAM_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${STORE:?Missing keystore}" "${PASS:?Missing password}" "${ALIAS:?Missing alias}" "${EXPECTED:?Missing certificate digest}"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$bt/apksigner" ]]; then sdkmanager 'build-tools;35.0.0'; fi
+          "$bt/aapt" dump badging unsigned.apk > badging.txt
+          grep -q "^package: name='org.tgws.android' " badging.txt
+          if grep -q '^application-debuggable' badging.txt; then exit 1; fi
+          version=$(sed -n "s/^package: .*versionName='\\([0-9.]*\\)'.*/\\1/p" badging.txt)
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          "$bt/zipalign" -P 16 -f 4 unsigned.apk aligned.apk
+          key=$(mktemp "$RUNNER_TEMP/ram.XXXXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$STORE" | base64 --decode > "$key"
+          unset STORE
+          mkdir dist
+          apk="TG-WS-Ram-v$version-build$GITHUB_RUN_NUMBER.apk"
+          "$bt/apksigner" sign --ks "$key" --ks-key-alias "$ALIAS" --ks-pass env:PASS --key-pass env:PASS --out "dist/$apk" aligned.apk
+          unset PASS ALIAS
+          "$bt/apksigner" verify --verbose --print-certs "dist/$apk" > verification.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' verification.txt)
+          expected=$(printf '%s' "$EXPECTED" | tr -d '[:space:]:' | tr 'A-F' 'a-f')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ && "$actual" == "$expected" ]]
+          "$bt/zipalign" -c -P 16 4 "dist/$apk"
+          cd dist
+          sha256sum "$apk" > SHA256SUMS.txt
+          printf '%s\n' "$actual" > CERT-SHA256.txt
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        id: verify
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: TG-WS-Ram-v${{ steps.verify.outputs.version }}-build${{ github.run_number }}-attempt${{ github.run_attempt }}
+          path: |
+            dist/*.apk
+            dist/*.txt
+          if-no-files-found: error
+          retention-days: 7
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+
+  draft:
+    needs: sign
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: TG-WS-Ram-v${{ needs.sign.outputs.version }}-build${{ github.run_number }}-attempt${{ github.run_attempt }}
+      - name: Create a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.sign.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          sha256sum -c SHA256SUMS.txt
+          if gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Review it before retrying."
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          Local MTProto proxy for Telegram. Android 8+, arm64-v8a and x86_64.
+          Start the proxy, open Telegram and confirm the local connection.
+          If migrating from a debug build, a different signature may require a reinstall, which clears local data.
+          Keep Play Protect enabled. Check the APK checksum and signing certificate before installing.
+
+          Локальный MTProto-прокси для Telegram. Android 8+, arm64-v8a и x86_64.
+          Запустите прокси, откройте Telegram и подтвердите подключение.
+          Из-за смены подписи при переходе с тестовой сборки может понадобиться переустановка с потерей локальных данных.
+          Не отключайте Play Защиту. Проверьте контрольную сумму APK и сертификат подписи.
+          NOTES
+          printf '\nBuild %s · %s\n\nAPK SHA-256: %s\n\nCertificate SHA-256: %s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$(cut -d' ' -f1 SHA256SUMS.txt)" "$(cat CERT-SHA256.txt)" >> notes.md
+          gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "TG WS Ram $VERSION for Android" --notes-file notes.md "TG-WS-Ram-v$VERSION-build$GITHUB_RUN_NUMBER.apk" SHA256SUMS.txt CERT-SHA256.txt
