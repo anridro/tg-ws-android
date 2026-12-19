@@ -8,7 +8,7 @@ Run a local MTProto proxy for Telegram on your phone. TG WS Ram wraps [Flowseal/
 
 ## Release status
 
-Version **0.2.0** has been tested on Wi-Fi and mobile data. The stable APK is pending release signing. GitHub Actions debug artifacts are for testing only.
+Version **0.2.0** has been tested on Wi-Fi and mobile data. [Download the signed APK and checksums](https://github.com/anridro/tg-ws-android/releases/tag/v0.2.0). GitHub Actions debug artifacts are for testing only.
 
 ## Connect Telegram
 
